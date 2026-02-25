@@ -1,0 +1,20 @@
+[functions.create-checkout-session]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/create-checkout-session/index.ts"
+
+[functions.cancel-booking]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/cancel-booking/index.ts"
+
+[functions.reschedule-booking]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/reschedule-booking/index.ts"
+
+[functions.stripe-webhook]
+enabled = true
+verify_jwt = false
+import_map = "./functions/stripe-webhook/deno.json"
+entrypoint = "./functions/stripe-webhook/index.ts"

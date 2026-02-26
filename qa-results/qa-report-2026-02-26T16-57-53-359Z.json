@@ -1,0 +1,51 @@
+{
+  "run_at": "2026-02-26T16:57:53.359Z",
+  "environment": {
+    "supabase_url": "https://scurmqmtwumethfaaczx.supabase.co",
+    "project_ref": "scurmqmtwumethfaaczx"
+  },
+  "test_user": {
+    "email": "qa1772125073359@testmail.com",
+    "user_id": "ea42718d-cdc1-4e8e-bcc7-e31f6a46333f"
+  },
+  "cases": {
+    "case_1_create_pending_booking": {
+      "status": "PASS",
+      "details": "Pending booking created via RPC and persisted as status=pending, payment_status=unpaid."
+    },
+    "case_2_pay_pending_booking": {
+      "status": "PASS",
+      "details": "Paid transition simulated (webhook-equivalent DB update) and booking appears in paid lessons query."
+    },
+    "case_3_cancel_paid_lesson": {
+      "status": "PARTIAL",
+      "details": "Validated paid cancellation inside 24h (non-refundable). 24h+ refund path still requires real Stripe-paid checkout session fixture."
+    },
+    "case_4_cancel_unpaid_booking": {
+      "status": "PASS",
+      "details": "Unpaid booking cancelled through edge function and original slot reopened."
+    },
+    "case_5_reschedule_slot_swap": {
+      "status": "PASS",
+      "details": "Reschedule edge function moved booking to new slot and swapped slot availability correctly."
+    },
+    "case_6_after_start_lockout": {
+      "status": "PASS",
+      "details": "Both cancel and reschedule are blocked for already-started lessons."
+    }
+  },
+  "artifacts": {
+    "case_1_booking_id": "52bd5211-6ef7-4f1e-80ca-2bee91d1ae85",
+    "case_2_booking_id": "6087bd39-2638-4ec5-a23c-9eb297e99f87",
+    "case_3_booking_id": "211c8fa9-fe52-4ecb-9bc5-43caef50015a",
+    "case_6_booking_id": "3eb955ac-17d1-4313-a723-3801219af5dc",
+    "far_slot_a": "ded90a09-ee81-4950-b362-30f2af28dd8f",
+    "far_slot_b": "9f2f6142-d8d8-4655-b32c-868e3ef85ab5",
+    "within_24h_slot": "9cdb1a3b-787a-49d6-9a64-6f6cd6da648e",
+    "past_slot": "fb3054c4-1e56-4d41-b59a-88c8dd9b7418"
+  },
+  "notes": [
+    "Case 2 used DB-level paid simulation instead of live Stripe Checkout + webhook signature flow.",
+    "Case 5 verified slot swap without asserting rescheduled_from_slot_id because that column is missing in the current remote schema."
+  ]
+}

@@ -16,6 +16,11 @@ import {
   createPendingBooking,
   openCheckoutForBooking,
 } from "../../lib/stripe";
+import {
+  CANCELLATION_POLICY_TEXT,
+  CANCELLATION_REFUND_CUTOFF_HOURS,
+  RESCHEDULE_POLICY_TEXT,
+} from "../../lib/policies";
 import { publicSupabase, supabase } from "../../lib/supabase";
 
 type PendingBookingRow = {
@@ -546,7 +551,10 @@ export default function BookScreen() {
   }
 
   function confirmCancelBooking(bookingId: string) {
-    Alert.alert("Cancel booking?", "Paid bookings will be refunded automatically.", [
+    Alert.alert(
+      "Cancel booking?",
+      `Paid bookings are refunded only if cancelled ${CANCELLATION_REFUND_CUTOFF_HOURS}+ hours before lesson start.`,
+      [
       { text: "No" },
       {
         text: "Yes, cancel",
@@ -555,7 +563,8 @@ export default function BookScreen() {
           await handleCancelBooking(bookingId);
         },
       },
-    ]);
+      ],
+    );
   }
 
   async function onCreateBooking() {
@@ -660,6 +669,11 @@ export default function BookScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.h1}>Book & Pay</Text>
+      <View style={styles.policyCard}>
+        <Text style={styles.policyTitle}>Booking Policy</Text>
+        <Text style={styles.policyText}>{CANCELLATION_POLICY_TEXT}</Text>
+        <Text style={styles.policyText}>{RESCHEDULE_POLICY_TEXT}</Text>
+      </View>
 
       <Text style={styles.sectionTitle}>Lesson Length</Text>
       <View style={styles.durationRow}>
@@ -884,6 +898,16 @@ export default function BookScreen() {
 const styles = StyleSheet.create({
   container: { padding: 16, gap: 10 },
   h1: { fontSize: 24, fontWeight: "700" },
+  policyCard: {
+    borderWidth: 1,
+    borderColor: "#0B3D91",
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: "#F4F8FF",
+    gap: 4,
+  },
+  policyTitle: { fontSize: 14, fontWeight: "700", color: "#0B3D91" },
+  policyText: { color: "#1A1A1A" },
   sectionTitle: { fontSize: 18, fontWeight: "700", marginTop: 8 },
   smallLabel: { color: "#444" },
   list: { gap: 10 },

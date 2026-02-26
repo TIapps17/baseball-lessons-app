@@ -1,8 +1,9 @@
 # Launch Checklist
 
 ## Product Rules
-- Confirm cancellation policy text (cutoff window and refund policy).
-- Confirm reschedule policy text (how close to lesson start users can move slots).
+- Cancellation policy (implemented): full refund when cancelled at least 24 hours before lesson start; inside 24 hours is non-refundable.
+- Reschedule policy (implemented): users can reschedule until 24 hours before lesson start.
+- Lesson start lockout (implemented): after lesson start, cancel/reschedule are unavailable.
 - Confirm lesson products and prices in `lesson_products`.
 
 ## Backend Readiness
@@ -31,6 +32,7 @@
 ## Current Status
 - Core flows implemented: auth, booking, payment, webhook completion, cancel, reschedule.
 - Slot lifecycle automation implemented at DB level (booked/pending removes slot, cancel/reschedule restores).
+- Policy enforcement implemented: 24-hour refund cutoff for cancellation, 24-hour cutoff for rescheduling, and lockout after lesson start.
 - Remaining release work is operational/manual: full QA matrix pass, policy copy confirmation, TestFlight pass, App Store metadata.
 
 ## App Store Ops

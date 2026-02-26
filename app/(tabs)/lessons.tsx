@@ -9,6 +9,12 @@ import {
   Text,
   View,
 } from "react-native";
+import {
+  CANCELLATION_POLICY_TEXT,
+  CANCELLATION_REFUND_CUTOFF_HOURS,
+  RESCHEDULE_CUTOFF_HOURS,
+  RESCHEDULE_POLICY_TEXT,
+} from "../../lib/policies";
 import { cancelBooking, rescheduleBooking } from "../../lib/stripe";
 import { supabase } from "../../lib/supabase";
 
@@ -56,6 +62,10 @@ function formatWhen(iso: string) {
   return LESSON_DATE_TIME_FORMATTER.format(new Date(iso));
 }
 
+function getHoursUntilStart(iso: string) {
+  return (new Date(iso).getTime() - Date.now()) / 3600000;
+}
+
 function normalizeLesson(row: LessonRowRaw): LessonRow {
   const slot = Array.isArray(row.slot) ? row.slot[0] ?? null : row.slot ?? null;
   const product = Array.isArray(row.product) ? row.product[0] ?? null : row.product ?? null;
@@ -80,6 +90,17 @@ export default function LessonsScreen() {
     if (!selectedNewSlotId) return null;
     return availableSlots.find((slot) => slot.id === selectedNewSlotId) ?? null;
   }, [availableSlots, selectedNewSlotId]);
+
+  const managingHoursUntilStart = useMemo(() => {
+    if (!managing?.slot?.start_time) return null;
+    return getHoursUntilStart(managing.slot.start_time);
+  }, [managing?.slot?.start_time]);
+
+  const lessonStarted = managingHoursUntilStart != null && managingHoursUntilStart <= 0;
+  const refundEligible =
+    managingHoursUntilStart != null && managingHoursUntilStart >= CANCELLATION_REFUND_CUTOFF_HOURS;
+  const canRescheduleCurrentLesson =
+    managingHoursUntilStart != null && managingHoursUntilStart >= RESCHEDULE_CUTOFF_HOURS;
 
   const loadLessons = useCallback(async () => {
     setLoading(true);
@@ -157,7 +178,19 @@ export default function LessonsScreen() {
   async function confirmCancelLesson() {
     if (!managing || actionLoading) return;
 
-    Alert.alert("Cancel lesson?", "This will cancel your lesson and issue a refund.", [
+    if (lessonStarted) {
+      Alert.alert(
+        "Cancel unavailable",
+        "This lesson has already started and can no longer be cancelled.",
+      );
+      return;
+    }
+
+    const message = refundEligible
+      ? "This will cancel your lesson and issue a full refund."
+      : `This will cancel your lesson. Because it is inside ${CANCELLATION_REFUND_CUTOFF_HOURS} hours, no refund will be issued.`;
+
+    Alert.alert("Cancel lesson?", message, [
       { text: "No" },
       {
         text: "Yes, cancel",
@@ -180,6 +213,20 @@ export default function LessonsScreen() {
 
   async function onRescheduleLesson() {
     if (!managing || !selectedNewSlotId || actionLoading) return;
+    if (lessonStarted) {
+      Alert.alert(
+        "Reschedule unavailable",
+        "This lesson has already started and can no longer be rescheduled.",
+      );
+      return;
+    }
+    if (!canRescheduleCurrentLesson) {
+      Alert.alert(
+        "Reschedule unavailable",
+        `Rescheduling closes ${RESCHEDULE_CUTOFF_HOURS} hours before lesson start.`,
+      );
+      return;
+    }
 
     try {
       setActionLoading(true);
@@ -199,8 +246,12 @@ export default function LessonsScreen() {
 
   useEffect(() => {
     if (!manageOpen || !managing) return;
+    if (!canRescheduleCurrentLesson) {
+      setAvailableSlots([]);
+      return;
+    }
     void loadFutureSlots();
-  }, [loadFutureSlots, manageOpen, managing]);
+  }, [canRescheduleCurrentLesson, loadFutureSlots, manageOpen, managing]);
 
   return (
     <View style={styles.container}>
@@ -235,12 +286,28 @@ export default function LessonsScreen() {
                 <Text>
                   {managing.slot?.start_time ? formatWhen(managing.slot.start_time) : "Unknown time"}
                 </Text>
+                {managing.slot?.start_time ? (
+                  <Text style={styles.currentInfoHint}>
+                    {lessonStarted
+                      ? "Lesson already started."
+                      : refundEligible
+                        ? "Cancel now for a full refund."
+                        : `Inside ${CANCELLATION_REFUND_CUTOFF_HOURS} hours: cancellation is non-refundable.`}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
 
+            <View style={styles.policyBox}>
+              <Text style={styles.policyText}>{CANCELLATION_POLICY_TEXT}</Text>
+              <Text style={styles.policyText}>{RESCHEDULE_POLICY_TEXT}</Text>
+            </View>
+
             <Text style={styles.sectionTitle}>Reschedule</Text>
 
-            {slotsLoading ? (
+            {!canRescheduleCurrentLesson ? (
+              <Text>{`Rescheduling is unavailable within ${RESCHEDULE_CUTOFF_HOURS} hours of lesson start.`}</Text>
+            ) : slotsLoading ? (
               <ActivityIndicator />
             ) : availableSlots.length === 0 ? (
               <Text>No future slots available.</Text>
@@ -265,10 +332,12 @@ export default function LessonsScreen() {
 
             <Pressable
               onPress={onRescheduleLesson}
-              disabled={!selectedNewSlot || actionLoading}
+              disabled={!selectedNewSlot || actionLoading || !canRescheduleCurrentLesson}
               style={[
                 styles.primaryBtn,
-                !selectedNewSlot || actionLoading ? styles.disabledBtn : null,
+                !selectedNewSlot || actionLoading || !canRescheduleCurrentLesson
+                  ? styles.disabledBtn
+                  : null,
               ]}
             >
               {actionLoading ? (
@@ -280,8 +349,8 @@ export default function LessonsScreen() {
 
             <Pressable
               onPress={confirmCancelLesson}
-              disabled={actionLoading}
-              style={[styles.dangerBtn, actionLoading ? styles.disabledBtn : null]}
+              disabled={actionLoading || lessonStarted}
+              style={[styles.dangerBtn, actionLoading || lessonStarted ? styles.disabledBtn : null]}
             >
               <Text style={styles.primaryBtnText}>Cancel Lesson</Text>
             </Pressable>
@@ -320,6 +389,16 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 15, fontWeight: "700" },
   currentInfoBox: { padding: 10, borderWidth: 1, borderRadius: 10 },
   currentInfoLabel: { fontWeight: "700", marginBottom: 4 },
+  currentInfoHint: { marginTop: 6, color: "#444" },
+  policyBox: {
+    borderWidth: 1,
+    borderColor: "#0B3D91",
+    borderRadius: 10,
+    padding: 10,
+    backgroundColor: "#F4F8FF",
+    gap: 4,
+  },
+  policyText: { color: "#1A1A1A" },
   slotList: { gap: 8, maxHeight: 220 },
   slotBtn: { borderWidth: 1, borderRadius: 10, padding: 10 },
   slotBtnSelected: { backgroundColor: "#0B3D91", borderColor: "#0B3D91" },

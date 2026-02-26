@@ -14,6 +14,21 @@ type CreateBookingResponse = {
   message?: string;
 };
 
+type FunctionResponse = {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+};
+
+function getFunctionMessage(data: unknown, fallback: string) {
+  if (data && typeof data === "object") {
+    const response = data as FunctionResponse;
+    if (response.error) return response.error;
+    if (response.message) return response.message;
+  }
+  return fallback;
+}
+
 export async function openCheckoutForBooking(bookingId: string) {
   const returnUrl = Linking.createURL("payment-return");
 
@@ -55,11 +70,12 @@ export async function cancelBooking(bookingId: string, reason?: string) {
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error("Not signed in");
 
-  const { data, error } = await supabase.functions.invoke("cancel-booking", {
+  const { data, error } = await supabase.functions.invoke<FunctionResponse>("cancel-booking", {
     body: { booking_id: bookingId, user_id: userData.user.id, reason: reason ?? null },
   });
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(getFunctionMessage(data, error.message));
+  if (data?.error) throw new Error(data.error);
   return data;
 }
 
@@ -67,7 +83,7 @@ export async function rescheduleBooking(bookingId: string, newSlotId: string) {
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) throw new Error("Not signed in");
 
-  const { data, error } = await supabase.functions.invoke("reschedule-booking", {
+  const { data, error } = await supabase.functions.invoke<FunctionResponse>("reschedule-booking", {
     body: {
       booking_id: bookingId,
       user_id: userData.user.id,
@@ -75,6 +91,7 @@ export async function rescheduleBooking(bookingId: string, newSlotId: string) {
     },
   });
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(getFunctionMessage(data, error.message));
+  if (data?.error) throw new Error(data.error);
   return data;
 }

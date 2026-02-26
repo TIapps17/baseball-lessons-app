@@ -1,6 +1,9 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+const CANCELLATION_REFUND_CUTOFF_HOURS = 24;
+const CANCELLATION_REFUND_CUTOFF_MS = CANCELLATION_REFUND_CUTOFF_HOURS * 60 * 60 * 1000;
+
 type Body = {
   booking_id: string;
   user_id: string;
@@ -72,15 +75,20 @@ Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const anonKey = Deno.env.get("ANON_KEY");
     const stripeSecretKey = Deno.env.get("STRIPE_SECRET_KEY");
+
+    if (!supabaseUrl || !serviceRoleKey || !anonKey) {
+      return json(500, { error: "Missing Supabase env vars" });
+    }
 
     const authHeader = req.headers.get("Authorization") ?? "";
 
-    const sbAdmin = createClient(supabaseUrl!, serviceRoleKey!, {
+    const sbAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false },
     });
 
-    const sbUser = createClient(supabaseUrl!, Deno.env.get("ANON_KEY") ?? "", {
+    const sbUser = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
       auth: { persistSession: false },
     });
@@ -100,11 +108,15 @@ Deno.serve(async (req) => {
       return json(403, { error: "User mismatch" });
     }
 
-    const { data: booking } = await sbAdmin
+    const { data: booking, error: bookingLookupErr } = await sbAdmin
       .from("bookings")
       .select("id,user_id,status,payment_status,slot_id,stripe_checkout_session_id")
       .eq("id", body.booking_id)
       .single();
+
+    if (bookingLookupErr) {
+      return json(500, { error: bookingLookupErr.message });
+    }
 
     if (!booking) {
       return json(404, { error: "Booking not found" });
@@ -118,8 +130,38 @@ Deno.serve(async (req) => {
       return json(200, { ok: true, already_cancelled: true });
     }
 
+    if (!booking.slot_id) {
+      return json(400, { error: "Booking is missing slot_id" });
+    }
+
+    const { data: slot, error: slotLookupErr } = await sbAdmin
+      .from("availability_slots")
+      .select("id,start_time")
+      .eq("id", booking.slot_id)
+      .maybeSingle();
+
+    if (slotLookupErr) {
+      return json(500, { error: slotLookupErr.message });
+    }
+
+    if (!slot) {
+      return json(404, { error: "Booked slot not found" });
+    }
+
+    const slotStartMs = new Date(slot.start_time).getTime();
+    if (!Number.isFinite(slotStartMs)) {
+      return json(500, { error: "Invalid slot start_time on booking" });
+    }
+
+    const msUntilStart = slotStartMs - Date.now();
+    if (msUntilStart <= 0) {
+      return json(400, { error: "Lesson has already started and cannot be cancelled." });
+    }
+
+    const refundEligible = msUntilStart >= CANCELLATION_REFUND_CUTOFF_MS;
+
     let refunded = false;
-    if (booking.payment_status === "paid") {
+    if (booking.payment_status === "paid" && refundEligible) {
       if (!stripeSecretKey) {
         return json(500, { error: "Missing STRIPE_SECRET_KEY for refunds" });
       }
@@ -175,7 +217,13 @@ Deno.serve(async (req) => {
       if (slotErr) return json(500, { error: slotErr.message });
     }
 
-    return json(200, { ok: true, booking_id: body.booking_id, refunded });
+    return json(200, {
+      ok: true,
+      booking_id: body.booking_id,
+      refunded,
+      refund_eligible: refundEligible,
+      refund_cutoff_hours: CANCELLATION_REFUND_CUTOFF_HOURS,
+    });
   } catch (e) {
     return json(500, { error: (e as Error).message });
   }

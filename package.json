@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "doctor": "npx expo-doctor",
+    "doctor": "node ./scripts/run-expo-doctor.js",
     "verify": "npm run typecheck && npm run lint && npm run doctor"
   },
   "dependencies": {

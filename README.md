@@ -44,6 +44,12 @@ npm run start
   - Any active booking (pending payment or paid) removes that time slot from the list.
   - Cancel/reschedule returns time slots to availability when no active booking remains.
 
+## Booking Policy (Current)
+- Cancellation: full refund when cancelled at least 24 hours before lesson start.
+- Cancellation inside 24 hours: allowed, but non-refundable.
+- Reschedule: allowed until 24 hours before lesson start.
+- After lesson start time: cancellation and rescheduling are unavailable.
+
 ## Supabase Edge Functions In This Repo
 Configured in `supabase/config.toml`:
 - `create-checkout-session`
@@ -146,6 +152,9 @@ The app/functions expect these tables/fields:
 
 ## Launch Checklist
 See `LAUNCH_CHECKLIST.md`.
+
+## QA Matrix
+See `QA_MATRIX.md` for step-by-step pass/fail validation before release.
 
 ## Lint
 ```bash

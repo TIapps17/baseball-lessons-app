@@ -1,9 +1,37 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { UI } from "../../constants/theme";
 
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
+    <Tabs
+      initialRouteName="welcome"
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: UI.colors.primary,
+        tabBarInactiveTintColor: UI.colors.textMuted,
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: "600",
+        },
+        tabBarStyle: {
+          height: 68,
+          paddingBottom: 10,
+          paddingTop: 8,
+          borderTopColor: UI.colors.border,
+          backgroundColor: UI.colors.surface,
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="welcome"
+        options={{
+          title: "Welcome",
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="home-outline" size={size} color={color} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="index"
         options={{

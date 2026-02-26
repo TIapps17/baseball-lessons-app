@@ -1,42 +1,9 @@
-import * as Linking from "expo-linking";
 import { Link } from "expo-router";
-import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { supabase } from "../../lib/supabase";
+import { useForgotPasswordScreen } from "../../hooks/auth/useForgotPasswordScreen";
 
 export default function ForgotPasswordScreen() {
-  const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  async function onSubmit() {
-    setError("");
-    setSuccess("");
-
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail) {
-      setError("Enter your email.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const redirectTo = Linking.createURL("reset-password");
-      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-        redirectTo,
-      });
-
-      if (resetErr) {
-        setError(resetErr.message);
-        return;
-      }
-
-      setSuccess("Password reset email sent. Check your inbox.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const model = useForgotPasswordScreen();
 
   return (
     <View style={styles.container}>
@@ -45,17 +12,23 @@ export default function ForgotPasswordScreen() {
       <TextInput
         placeholder="Email"
         style={styles.input}
-        value={email}
-        onChangeText={setEmail}
+        value={model.data.email}
+        onChangeText={model.actions.setEmail}
         autoCapitalize="none"
         keyboardType="email-address"
       />
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {success ? <Text style={styles.success}>{success}</Text> : null}
+      {model.error ? <Text style={styles.error}>{model.error}</Text> : null}
+      {model.data.success ? <Text style={styles.success}>{model.data.success}</Text> : null}
 
-      <Pressable onPress={onSubmit} disabled={loading} style={[styles.btn, loading ? styles.disabled : null]}>
-        {loading ? <ActivityIndicator color="white" /> : <Text style={styles.btnText}>Send Reset Email</Text>}
+      <Pressable
+        onPress={() => {
+          void model.actions.submit();
+        }}
+        disabled={model.loading}
+        style={[styles.btn, model.loading ? styles.disabled : null]}
+      >
+        {model.loading ? <ActivityIndicator color="white" /> : <Text style={styles.btnText}>Send Reset Email</Text>}
       </Pressable>
 
       <Link href="/(auth)/sign-in" style={styles.link}>

@@ -3,9 +3,14 @@
 Run these tests on the latest build after signing in with a test account.
 
 ## Latest Run
-- Run date (UTC): `2026-02-26T16:57:53Z`
+- Run date (UTC): `2026-02-26T23:13:53Z`
 - Run type: automated API + edge-function validation against project `scurmqmtwumethfaaczx`
-- Evidence: `qa-results/qa-report-2026-02-26T16-57-53-359Z.json`
+- Evidence: `qa-results/qa-report-2026-02-26T23-13-53-728Z.json`
+
+## Supplemental Live Stripe Validation
+- Run date (UTC): `2026-02-26T23:25:51Z`
+- Run type: real Stripe Checkout (test mode) + real Stripe webhook + paid 24h+ cancellation refund
+- Evidence: `qa-results/real-stripe-e2e-2026-02-26T23-25-51-244Z.json`
 
 ## Preconditions
 - App is running against project `scurmqmtwumethfaaczx`.
@@ -32,7 +37,7 @@ Run these tests on the latest build after signing in with a test account.
 - Expected:
   - Booking is removed from `Pending Payments`.
   - Lesson appears in `My Lessons`.
-- Status: `PASS (SIMULATED WEBHOOK)`
+- Status: `PASS (LIVE STRIPE CHECKOUT + WEBHOOK)`
 
 3. Cancel paid lesson and confirm refund + status
 - Steps:
@@ -43,7 +48,7 @@ Run these tests on the latest build after signing in with a test account.
   - If lesson start is 24+ hours away: refund is issued and booking is cancelled.
   - If lesson start is inside 24 hours: booking is cancelled without refund.
   - Cancelled lesson no longer appears in `My Lessons`.
-- Status: `PARTIAL`
+- Status: `PASS (LIVE 24H+ REFUND VERIFIED)`
 
 4. Cancel unpaid booking and confirm slot reopens
 - Steps:
@@ -82,6 +87,6 @@ Run these tests on the latest build after signing in with a test account.
   - Reschedule cutoff: 24 hours before start.
   - After start: cancel/reschedule are unavailable.
 - Latest run caveats:
-  - Case 2 payment path was simulated by setting booking `payment_status='paid'` / `status='confirmed'` (no live Stripe Checkout completion in this run).
-  - Case 3 validated inside-24-hour non-refundable cancellation only; 24+ hour refund path still needs a real paid Stripe session fixture.
-  - Reschedule flow currently runs in compatibility mode because remote schema is missing `bookings.rescheduled_from_slot_id` and `bookings.rescheduled_at`.
+  - The automated matrix run still uses DB-level paid simulation for Case 2 and inside-24h validation for part of Case 3.
+  - Live Stripe evidence for Case 2 and the 24h+ refund branch of Case 3 is captured in `real-stripe-e2e-2026-02-26T23-25-51-244Z.json`.
+  - Case 5 lifecycle metadata (`rescheduled_from_slot_id`, `rescheduled_at`) was asserted successfully in the automated run.

@@ -327,8 +327,8 @@ async function main() {
       throw new Error(`Case 5 reschedule failed: ${JSON.stringify(case5Reschedule.body)}`);
     }
 
-    const case5Booking = await httpJson(
-      `${supabaseUrl}/rest/v1/bookings?select=id,slot_id&id=eq.${case2BookingId}`,
+    const case5BookingWithLifecycle = await httpJson(
+      `${supabaseUrl}/rest/v1/bookings?select=id,slot_id,rescheduled_from_slot_id,rescheduled_at&id=eq.${case2BookingId}`,
       { headers: serviceHeaders },
     );
     const case5OldSlot = await httpJson(
@@ -340,7 +340,40 @@ async function main() {
       { headers: serviceHeaders },
     );
 
-    const case5BookingRow = Array.isArray(case5Booking.body) ? case5Booking.body[0] : null;
+    let case5BookingRow = null;
+    let lifecycleColumnsAvailable = false;
+
+    if (case5BookingWithLifecycle.ok && Array.isArray(case5BookingWithLifecycle.body)) {
+      case5BookingRow = case5BookingWithLifecycle.body[0] ?? null;
+      lifecycleColumnsAvailable = true;
+    } else {
+      const lifecycleLookupError = String(
+        case5BookingWithLifecycle.body?.message
+          ?? case5BookingWithLifecycle.body?.error
+          ?? "",
+      ).toLowerCase();
+      const missingLifecycleColumn =
+        lifecycleLookupError.includes("rescheduled_from_slot_id")
+        || lifecycleLookupError.includes("rescheduled_at");
+
+      if (!missingLifecycleColumn) {
+        throw new Error(
+          `Case 5 booking lookup failed: ${JSON.stringify(case5BookingWithLifecycle.body)}`,
+        );
+      }
+
+      const case5BookingFallback = await httpJson(
+        `${supabaseUrl}/rest/v1/bookings?select=id,slot_id&id=eq.${case2BookingId}`,
+        { headers: serviceHeaders },
+      );
+
+      if (!case5BookingFallback.ok || !Array.isArray(case5BookingFallback.body)) {
+        throw new Error(`Case 5 fallback booking lookup failed: ${JSON.stringify(case5BookingFallback.body)}`);
+      }
+
+      case5BookingRow = case5BookingFallback.body[0] ?? null;
+    }
+
     const case5OldSlotRow = Array.isArray(case5OldSlot.body) ? case5OldSlot.body[0] : null;
     const case5NewSlotRow = Array.isArray(case5NewSlot.body) ? case5NewSlot.body[0] : null;
 
@@ -351,16 +384,32 @@ async function main() {
       || case5NewSlotRow?.is_bookable !== false
     ) {
       throw new Error(
-        `Case 5 verification failed booking=${JSON.stringify(case5Booking.body)} oldSlot=${JSON.stringify(case5OldSlot.body)} newSlot=${JSON.stringify(case5NewSlot.body)}`,
+        `Case 5 verification failed booking=${JSON.stringify(case5BookingWithLifecycle.body)} oldSlot=${JSON.stringify(case5OldSlot.body)} newSlot=${JSON.stringify(case5NewSlot.body)}`,
       );
+    }
+
+    if (lifecycleColumnsAvailable) {
+      const validRescheduledAt = Number.isFinite(new Date(case5BookingRow.rescheduled_at ?? "").getTime());
+      if (
+        case5BookingRow.rescheduled_from_slot_id !== slotPicks.farSlotA.id
+        || !validRescheduledAt
+      ) {
+        throw new Error(
+          `Case 5 lifecycle verification failed: ${JSON.stringify(case5BookingWithLifecycle.body)}`,
+        );
+      }
     }
 
     report.cases.case_5_reschedule_slot_swap.status = "PASS";
     report.cases.case_5_reschedule_slot_swap.details =
-      "Reschedule edge function moved booking to new slot and swapped slot availability correctly.";
-    report.notes.push(
-      "Case 5 verified slot swap without asserting rescheduled_from_slot_id because that column is missing in the current remote schema.",
-    );
+      lifecycleColumnsAvailable
+        ? "Reschedule edge function moved booking, swapped slot availability, and wrote lifecycle metadata."
+        : "Reschedule edge function moved booking and swapped slot availability correctly.";
+    if (!lifecycleColumnsAvailable) {
+      report.notes.push(
+        "Case 5 verified slot swap only; lifecycle fields could not be asserted because remote schema is missing rescheduled_from_slot_id/rescheduled_at.",
+      );
+    }
   } else {
     report.cases.case_5_reschedule_slot_swap.status = "BLOCKED";
     report.cases.case_5_reschedule_slot_swap.details =

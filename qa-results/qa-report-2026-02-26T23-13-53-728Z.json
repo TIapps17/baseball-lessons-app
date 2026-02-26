@@ -1,0 +1,50 @@
+{
+  "run_at": "2026-02-26T23:13:53.728Z",
+  "environment": {
+    "supabase_url": "https://scurmqmtwumethfaaczx.supabase.co",
+    "project_ref": "scurmqmtwumethfaaczx"
+  },
+  "test_user": {
+    "email": "qa1772147633728@testmail.com",
+    "user_id": "c0765e55-848e-4d16-88b7-516aebfb69d8"
+  },
+  "cases": {
+    "case_1_create_pending_booking": {
+      "status": "PASS",
+      "details": "Pending booking created via RPC and persisted as status=pending, payment_status=unpaid."
+    },
+    "case_2_pay_pending_booking": {
+      "status": "PASS",
+      "details": "Paid transition simulated (webhook-equivalent DB update) and booking appears in paid lessons query."
+    },
+    "case_3_cancel_paid_lesson": {
+      "status": "PARTIAL",
+      "details": "Validated paid cancellation inside 24h (non-refundable). 24h+ refund path still requires real Stripe-paid checkout session fixture."
+    },
+    "case_4_cancel_unpaid_booking": {
+      "status": "PASS",
+      "details": "Unpaid booking cancelled through edge function and original slot reopened."
+    },
+    "case_5_reschedule_slot_swap": {
+      "status": "PASS",
+      "details": "Reschedule edge function moved booking, swapped slot availability, and wrote lifecycle metadata."
+    },
+    "case_6_after_start_lockout": {
+      "status": "PASS",
+      "details": "Both cancel and reschedule are blocked for already-started lessons."
+    }
+  },
+  "artifacts": {
+    "case_1_booking_id": "2e21f849-da31-4e66-9e60-1d2877b950a9",
+    "case_2_booking_id": "ab8cb2aa-6f0b-40c8-b1ef-f6c6c695beb1",
+    "case_3_booking_id": "6db50326-3a34-48c0-837b-6145d5c19163",
+    "case_6_booking_id": "1ceed7e8-edf8-4c12-9552-fd5c425e0697",
+    "far_slot_a": "08a22f06-8f38-4b5c-a167-8ef935b41b2f",
+    "far_slot_b": "f4ab3427-fa1c-42dc-a6b1-dfd538127929",
+    "within_24h_slot": "a81d9a91-1303-4d61-9011-69b3d33c2cc6",
+    "past_slot": "6bb451a3-ee0b-440c-8fd8-1321738cb8bf"
+  },
+  "notes": [
+    "Case 2 used DB-level paid simulation instead of live Stripe Checkout + webhook signature flow."
+  ]
+}

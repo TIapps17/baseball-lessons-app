@@ -1,93 +1,74 @@
-import { useFocusEffect, router } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { supabase } from "../../lib/supabase";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { UI, cardShadow } from "../../constants/theme";
+import { useProfileScreen } from "../../hooks/profile/useProfileScreen";
 
 export default function ProfileScreen() {
-  const [email, setEmail] = useState<string | null>(null);
-  const [signingOut, setSigningOut] = useState(false);
-
-  const loadProfile = useCallback(async () => {
-    try {
-      const { data: userData } = await supabase.auth.getUser();
-      const user = userData.user;
-
-      setEmail(user?.email ?? null);
-      if (!user?.id) return;
-
-      // Ensure profile exists for future role/account metadata usage.
-      const { error: upsertError } = await supabase.from("profiles").upsert({
-        id: user.id,
-        email: user.email ?? "",
-        role: "client",
-      });
-      if (upsertError) {
-        Alert.alert("Profile load failed", upsertError.message);
-      }
-    } catch (e: any) {
-      Alert.alert("Profile load failed", e?.message ?? String(e));
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadProfile();
-    }, [loadProfile]),
-  );
-
-  const onSignOut = async () => {
-    try {
-      setSigningOut(true);
-
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        Alert.alert("Sign out failed", error.message);
-        return;
-      }
-
-      router.replace("/(auth)/sign-in");
-    } finally {
-      setSigningOut(false);
-    }
-  };
+  const insets = useSafeAreaInsets();
+  const model = useProfileScreen();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingTop: insets.top + UI.spacing.lg }]}>
       <Text style={styles.title}>Profile</Text>
 
       <View style={styles.card}>
         <Text style={styles.label}>Signed in as</Text>
-        <Text>{email ?? "Unknown"}</Text>
+        <Text style={styles.value}>{model.data.email ?? "Unknown"}</Text>
       </View>
 
       <Pressable
-        onPress={onSignOut}
-        disabled={signingOut}
-        style={[styles.signOutBtn, signingOut ? styles.disabled : null]}
+        onPress={() => {
+          void model.actions.signOut();
+        }}
+        disabled={model.loading}
+        style={[styles.signOutBtn, model.loading ? styles.disabled : null]}
       >
-        {signingOut ? <ActivityIndicator /> : <Text style={styles.signOutText}>Sign Out</Text>}
+        {model.loading ? <ActivityIndicator color={UI.colors.surface} /> : <Text style={styles.signOutText}>Sign Out</Text>}
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  title: { fontSize: 22, fontWeight: "800", marginBottom: 12 },
-  card: {
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 12,
+  container: {
+    flex: 1,
+    padding: UI.spacing.lg,
+    gap: UI.spacing.sm,
+    backgroundColor: UI.colors.page,
   },
-  label: { fontWeight: "700", marginBottom: 6 },
-  signOutBtn: {
-    borderRadius: 14,
+  title: {
+    fontSize: 26,
+    fontWeight: "800",
+    color: UI.colors.textStrong,
+    textAlign: "center",
+  },
+  card: {
+    padding: UI.spacing.md,
+    borderRadius: UI.radius.lg,
     borderWidth: 1,
+    borderColor: UI.colors.border,
+    backgroundColor: UI.colors.surface,
+    ...cardShadow,
+  },
+  label: {
+    fontWeight: "700",
+    marginBottom: 6,
+    color: UI.colors.textMuted,
+  },
+  value: {
+    fontSize: 16,
+    color: UI.colors.textStrong,
+  },
+  signOutBtn: {
+    borderRadius: UI.radius.lg,
+    backgroundColor: UI.colors.danger,
     paddingVertical: 14,
     alignItems: "center",
-    marginTop: 6,
+    marginTop: UI.spacing.xs,
   },
-  signOutText: { fontWeight: "900" },
+  signOutText: {
+    fontWeight: "800",
+    color: UI.colors.surface,
+  },
   disabled: { opacity: 0.6 },
 });

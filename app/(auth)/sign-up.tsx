@@ -1,75 +1,13 @@
-import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { supabase } from "../../lib/supabase";
 import { Link, router } from "expo-router";
+import { useSignUpScreen } from "../../hooks/auth/useSignUpScreen";
 
 export default function SignUp() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  async function signUp() {
-    setError("");
-    const cleanEmail = email.trim().toLowerCase();
-
-    if (!cleanEmail || !password) {
-      setError("Enter email and password.");
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-        email: cleanEmail,
-        password,
-      });
-
-      if (signUpError) {
-        setError(signUpError.message);
-        return;
-      }
-
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password,
-      });
-
-      if (signInError) {
-        setError(
-          "Account created. Confirm your email and then sign in."
-        );
-        return;
-      }
-
-      const userId = signInData.user?.id ?? signUpData.user?.id;
-      if (!userId) {
-        setError("Signed in but no user id returned.");
-        return;
-      }
-
-      const { error: upsertError } = await supabase.from("profiles").upsert({
-        id: userId,
-        email: cleanEmail,
-        role: "client",
-      });
-
-      if (upsertError) {
-        setError(upsertError.message);
-        return;
-      }
-
-      setPassword("");
+  const model = useSignUpScreen({
+    onSignedUp: () => {
       router.replace("/");
-    } finally {
-      setLoading(false);
-    }
-  }
+    },
+  });
 
   return (
     <View style={styles.container}>
@@ -78,8 +16,8 @@ export default function SignUp() {
       <TextInput
         placeholder="Email"
         style={styles.input}
-        value={email}
-        onChangeText={setEmail}
+        value={model.data.email}
+        onChangeText={model.actions.setEmail}
         autoCapitalize="none"
       />
 
@@ -87,18 +25,20 @@ export default function SignUp() {
         placeholder="Password"
         style={styles.input}
         secureTextEntry
-        value={password}
-        onChangeText={setPassword}
+        value={model.data.password}
+        onChangeText={model.actions.setPassword}
       />
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {model.error ? <Text style={styles.error}>{model.error}</Text> : null}
 
       <Pressable
-        onPress={signUp}
-        disabled={loading}
-        style={[styles.btn, loading ? styles.disabled : null]}
+        onPress={() => {
+          void model.actions.signUp();
+        }}
+        disabled={model.loading}
+        style={[styles.btn, model.loading ? styles.disabled : null]}
       >
-        {loading ? <ActivityIndicator color="white" /> : <Text style={styles.btnText}>Sign Up</Text>}
+        {model.loading ? <ActivityIndicator color="white" /> : <Text style={styles.btnText}>Sign Up</Text>}
       </Pressable>
 
       <Link href="/(auth)/sign-in" style={styles.link}>

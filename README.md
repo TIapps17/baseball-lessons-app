@@ -72,6 +72,7 @@ Migrations in this repo include:
 - `supabase/migrations/20260225113000_restore_create_pending_booking_rpc.sql`
 - `supabase/migrations/20260225120000_create_pending_booking_use_table_defaults.sql`
 - `supabase/migrations/20260225123000_sync_slot_bookable_with_booking_lifecycle.sql`
+- `supabase/migrations/20260226170500_backfill_lifecycle_schema_objects.sql`
 
 ## Deploy Edge Functions
 From project root:
@@ -164,6 +165,19 @@ npm run lint
 ## Quality Checks
 ```bash
 npm run verify
+```
+
+## Live Stripe QA (Case 2 + Case 3)
+Runs real Stripe Checkout (test mode), waits for webhook processing, then validates 24h+ paid cancellation refund:
+
+```bash
+npm run qa:stripe-real
+```
+
+To force headless mode (if your environment supports it):
+
+```bash
+$env:STRIPE_CHECKOUT_HEADLESS="1"; npm run qa:stripe-real
 ```
 
 CI runs the same verification via `.github/workflows/verify.yml`.

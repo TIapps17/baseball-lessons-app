@@ -11,7 +11,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "doctor": "node ./scripts/run-expo-doctor.js",
-    "verify": "npm run typecheck && npm run lint && npm run doctor"
+    "verify": "npm run typecheck && npm run lint && npm run doctor",
+    "qa:stripe-real": "node ./scripts/run-real-stripe-e2e.js"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -48,6 +49,7 @@
     "@types/react": "~19.1.0",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~10.0.0",
+    "playwright": "^1.58.2",
     "typescript": "~5.9.2"
   },
   "private": true

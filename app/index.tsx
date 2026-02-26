@@ -1,39 +1,11 @@
 import { Redirect } from "expo-router";
-import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { supabase } from "../lib/supabase";
+import { useAuthSessionState } from "../hooks/auth/useAuthSessionState";
 
 export default function Index() {
-  const [ready, setReady] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  const auth = useAuthSessionState();
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function init() {
-      // Check existing session (this is what makes "remember me" work)
-      const { data } = await supabase.auth.getSession();
-      if (!mounted) return;
-
-      setSignedIn(!!data.session);
-      setReady(true);
-    }
-
-    init();
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      setSignedIn(!!session);
-      setReady(true);
-    });
-
-    return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
-
-  if (!ready) {
+  if (!auth.data.ready) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
         <ActivityIndicator />
@@ -42,6 +14,5 @@ export default function Index() {
   }
 
   // If signed in, go to tabs. If not, go to sign-in.
-  return signedIn ? <Redirect href="/(tabs)" /> : <Redirect href="/(auth)/sign-in" />;
+  return auth.data.signedIn ? <Redirect href="/(tabs)" /> : <Redirect href="/(auth)/sign-in" />;
 }
-
